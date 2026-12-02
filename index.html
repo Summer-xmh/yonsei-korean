@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#4f46e5" />
+<title>延世韩语 · 背单词 / 手写 / 临摹</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f46e5'/%3E%3Ctext x='50' y='72' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif'%3E%ED%95%9C%3C/text%3E%3C/svg%3E" />
+<style>
+:root{
+  --bg:#eef1f7; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e7e9f0;
+  --brand:#4f46e5; --brand-d:#4338ca; --soft:#eef2ff; --ok:#059669; --ok-bg:#d1fae5;
+  --bad:#dc2626; --bad-bg:#fee2e2; --warn:#b45309; --warn-bg:#fef3c7;
+  --radius:18px; --shadow:0 6px 24px rgba(31,41,55,.08);
+  --ko:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Nanum Gothic",system-ui,sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);
+  font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  line-height:1.5;-webkit-font-smoothing:antialiased}
+#app{max-width:560px;margin:0 auto;min-height:100dvh;background:var(--bg);position:relative;
+  padding-bottom:calc(74px + var(--safe-b))}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+select{font-family:inherit}
+[hidden]{display:none!important}
+
+/* 顶栏 */
+.topbar{position:sticky;top:0;z-index:20;padding:calc(10px + var(--safe-t)) 16px 10px;
+  background:linear-gradient(180deg,#eef1f7 82%,transparent);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-size:18px;font-weight:800;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
+.pill{font-size:12px;font-weight:700;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--warn)}
+.scope-btn{font-size:13px;font-weight:700;color:var(--brand);background:var(--soft);border-radius:999px;padding:8px 13px;max-width:62%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.view{padding:6px 14px 18px;animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:13px}
+
+/* 通用 */
+.seg{display:inline-flex;background:#eceef5;border-radius:12px;padding:3px;gap:2px;width:100%}
+.seg button{flex:1;padding:9px 6px;border-radius:10px;font-size:13.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.seg button.active{background:#fff;color:var(--brand);box-shadow:0 1px 5px rgba(0,0,0,.12)}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:13px 16px;border-radius:14px;font-size:15px;font-weight:700;width:100%}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.ghost{color:var(--muted);background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-row{display:flex;gap:10px}
+.btn-row .btn{flex:1}
+.icon-btn{width:44px;height:44px;border-radius:50%;background:var(--soft);color:var(--brand);font-size:19px;flex:none;
+  display:inline-flex;align-items:center;justify-content:center}
+.muted{color:var(--muted);font-size:13px}
+.ko{font-family:var(--ko)}
+.bar{height:8px;background:#e8eaf2;border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6366f1,#22c55e);transition:width .3s}
+.counter{font-size:13px;color:var(--muted);font-weight:700}
+.feedback{min-height:0;border-radius:13px;padding:0 14px;font-size:14.5px;display:none;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.feedback.show{display:flex;padding:11px 14px}
+.feedback.ok{background:var(--ok-bg);color:#065f46}
+.feedback.bad{background:var(--bad-bg);color:#991b1b}
+.feedback.warn{background:var(--warn-bg);color:#92400e}
+.feedback .big{font-size:19px;font-weight:800;font-family:var(--ko)}
+
+/* 学习卡片 */
+.study-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.flash{text-align:center;padding:26px 18px 22px;min-height:248px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;position:relative}
+.flash .word{font-family:var(--ko);font-size:clamp(38px,11vw,52px);font-weight:800;letter-spacing:1px;line-height:1.2;word-break:break-word}
+.flash .pos{color:var(--brand);font-weight:700;font-size:13px;margin-top:6px}
+.flash .meaning{font-size:21px;font-weight:800;margin-top:14px}
+.flash .hint{position:absolute;bottom:10px;left:0;right:0;font-size:12px;color:#9aa1af}
+.flash .speak-fab{position:absolute;top:12px;right:12px}
+.know-row{display:flex;gap:12px;margin-top:4px}
+.know-row .btn{padding:15px 0;font-size:16px}
+.btn-no{background:#fff;border-color:#f3c6c6;color:var(--bad)}
+.btn-yes{background:var(--ok);border-color:var(--ok);color:#fff}
+
+/* 选项 */
+.q-prompt{text-align:center;padding:8px 4px 16px}
+.q-prompt .meaning{font-size:24px;font-weight:800}
+.q-prompt .word{font-family:var(--ko);font-size:30px;font-weight:800;color:var(--brand)}
+.q-prompt .sub{color:var(--muted);font-size:13px;margin-top:4px}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{text-align:left;padding:15px 16px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-size:16px;font-weight:600;
+  display:flex;align-items:center;gap:12px;transition:all .12s}
+.opt .tag{width:26px;height:26px;border-radius:8px;background:#f1f3f9;color:var(--muted);font-size:13px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;flex:none}
+.opt .txt{flex:1;font-family:var(--ko);word-break:break-word}
+.opt.zh .txt{font-family:inherit}
+.opt:active{border-color:var(--brand)}
+.opt.correct{border-color:var(--ok);background:var(--ok-bg);color:#065f46}
+.opt.correct .tag{background:var(--ok);color:#fff}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg);color:#991b1b}
+.opt.wrong .tag{background:var(--bad);color:#fff}
+.opt.locked{pointer-events:none;opacity:.85}
+.opt.correct.locked,.opt.wrong.locked{opacity:1}
+
+/* 手写 */
+.write-prompt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.write-prompt .m-meaning{font-size:21px;font-weight:800}
+.write-prompt .sp{flex:1}
+.target{font-family:var(--ko);font-size:26px;font-weight:800;color:var(--brand);letter-spacing:2px}
+.target.hide{filter:blur(9px);user-select:none;color:var(--muted)}
+.board-wrap{position:relative;width:100%;border-radius:15px;overflow:hidden;border:1px solid var(--line);background:#fff;touch-action:none;margin-top:12px}
+.board-wrap canvas{display:block;width:100%;height:auto}
+#pad{position:absolute;inset:0;cursor:crosshair}
+.board-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#c3c8d2;font-size:15px;pointer-events:none;letter-spacing:2px}
+.mini-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.mini-actions .btn{width:auto;flex:1 1 auto;padding:11px 12px;font-size:14px}
+.badge{font-size:12px;padding:6px 10px;border-radius:999px;background:#f3f4f6;color:var(--muted);display:inline-flex;gap:6px;align-items:center;font-weight:700}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.err{background:var(--bad-bg);color:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+
+/* 空/完成态 */
+.empty{text-align:center;padding:40px 22px;color:var(--muted)}
+.empty .big-emoji{font-size:46px;margin-bottom:8px}
+.empty h3{color:var(--ink);margin:6px 0}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.stat-grid .it{background:#f7f8fc;border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.stat-grid b{display:block;font-size:22px}
+.stat-grid span{font-size:12px;color:var(--muted)}
+
+/* 底部 tab */
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;z-index:30;
+  background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);
+  display:flex;padding:6px 6px calc(6px + var(--safe-b))}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:700;color:var(--muted);padding:6px 2px;border-radius:12px}
+.tabbar .ic{font-size:21px;line-height:1}
+.tabbar button.active{color:var(--brand)}
+.tabbar button.active .ic{transform:translateY(-1px)}
+
+/* 设置弹层 */
+.mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px calc(22px + var(--safe-b));max-height:88dvh;overflow:auto}
+.sheet h3{margin:2px 0 14px;font-size:18px}
+.fld{margin-bottom:14px}
+.fld>label{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:7px}
+.fld select{width:100%;appearance:none;border:1px solid var(--line);border-radius:12px;padding:12px 34px 12px 12px;font-size:15px;background:#fff;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.switch{position:relative;width:48px;height:28px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#d4d8e3;border-radius:99px;transition:.2s}
+.slider::before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch input:checked+.slider{background:var(--brand)}
+.switch input:checked+.slider::before{transform:translateX(20px)}
+.sheet .close{position:absolute;top:14px;right:16px;font-size:22px;color:var(--muted)}
+.sheet-wrap{position:relative}
+.credit{font-size:11.5px;color:var(--muted);line-height:1.7}
+.credit a{color:var(--brand);word-break:break-all}
+.toast{position:fixed;left:50%;bottom:calc(92px + var(--safe-b));transform:translateX(-50%);background:rgba(17,24,39,.92);color:#fff;
+  padding:10px 18px;border-radius:999px;font-size:13.5px;z-index:80;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">🇰🇷 延世韩语 <span class="pill" id="streakPill" title="连续学习">🔥 <b id="streakNum">0</b> 天</span></div>
+    <button class="scope-btn" id="scopeBtn">延世1 · 全部 ▾</button>
+  </header>
+
+  <main>
+    <section class="view" id="view-learn"></section>
+    <section class="view" id="view-write" hidden></section>
+    <section class="view" id="view-copy" hidden></section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-tab="learn" class="active"><span class="ic">📖</span>背单词</button>
+    <button data-tab="write"><span class="ic">✍️</span>手写默写</button>
+    <button data-tab="copy"><span class="ic">🖌️</span>临摹</button>
+  </nav>
+</div>
+
+<!-- 范围设置 -->
+<div class="mask" id="scopeMask" hidden>
+  <div class="sheet">
+    <div class="sheet-wrap">
+      <button class="close" id="scopeClose">×</button>
+      <h3>学习范围与设置</h3>
+      <div class="fld">
+        <label>词书</label>
+        <select id="setBook"><option value="yonsei1">延世韩国语 1</option><option value="yonsei2">延世韩国语 2</option></select>
+      </div>
+      <div class="fld" style="display:flex;gap:10px">
+        <div style="flex:1"><label>课（chapter）</label><select id="setChapter"></select></div>
+        <div style="flex:1"><label>单元（unit）</label><select id="setUnit"></select></div>
+      </div>
+      <div class="fld">
+        <label>练习范围</label>
+        <div class="seg" id="setFilter">
+          <button data-v="all" class="active">全部词</button>
+          <button data-v="due">待复习</button>
+          <button data-v="wrong">错词本</button>
+        </div>
+      </div>
+      <div class="fld">
+        <label>顺序</label>
+        <div class="seg" id="setOrder">
+          <button data-v="seq" class="active">顺序</button>
+          <button data-v="shuffle">随机</button>
+        </div>
+      </div>
+      <div class="fld">
+        <label>每组词数</label>
+        <div class="seg" id="setGroup">
+          <button data-v="10">10</button><button data-v="20" class="active">20</button><button data-v="30">30</button>
+        </div>
+      </div>
+      <div class="fld switch-row">
+        <label style="margin:0">自动播放韩语发音</label>
+        <label class="switch"><input type="checkbox" id="setSpeak" checked><span class="slider"></span></label>
+      </div>
+
+      <div class="stat-grid" id="scopeStats"></div>
+
+      <div class="btn-row" style="margin-bottom:10px">
+        <button class="btn" id="exportBtn">备份进度</button>
+        <button class="btn" id="importBtn">导入进度</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <button class="btn ghost" id="resetBtn" style="color:var(--bad)">清空全部学习进度</button>
+
+      <details class="credit" style="margin-top:14px">
+        <summary style="cursor:pointer;font-weight:700">数据来源 · 许可 · 说明</summary>
+        <p>词库：Open Yonsei Korean Vocabulary 贡献者（CC BY-SA 3.0，v0.1.0，已做格式转换/去重/词性处理），
+          <a href="https://github.com/Amulopapa67/open-yonsei-korean-vocabulary" target="_blank" rel="noopener">github.com/Amulopapa67/open-yonsei-korean-vocabulary</a>。
+          社区整理，与延世大学及教材出版方无从属关系。</p>
+        <p>手写识别：korean-handwriting-rec（Apache-2.0，PP-OCRv5 ONNX），
+          <a href="https://github.com/VerifiedIdiot/korean-handwriting-rec" target="_blank" rel="noopener">github.com/VerifiedIdiot/korean-handwriting-rec</a>；
+          推理运行 onnxruntime-web（MIT），识别全程在本机浏览器完成。</p>
+        <p>进度仅保存在当前浏览器；清理浏览器数据前请先“备份进度”。发音使用系统/浏览器韩语语音，无声时可在系统语言设置添加韩语语音包。</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="vendor/ort.min.js"></script>
+<script>
+(()=>{'use strict';
+/* ================= 工具 ================= */
+const $=id=>document.getElementById(id);
+const KO_FONT='"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Nanum Gothic",sans-serif';
+const norm=s=>String(s||'').normalize('NFC').replace(/[\s\u3164\u115f\u1160]+/g,'').toLowerCase();
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const todayStr=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dayDiff=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const dp=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);
+ for(let j=0;j<=n;j++)dp[0][j]=j;
+ for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){const cost=a[i-1]===b[j-1]?0:1;
+  dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+cost);}
+ return dp[m][n];}
+let toastTimer;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1800);}
+
+/* ================= 发音 ================= */
+let koVoice=null;
+function pickVoice(){const vs=('speechSynthesis' in window)?speechSynthesis.getVoices():[];
+ koVoice=vs.find(v=>/ko[-_]?KR/i.test(v.lang))||vs.find(v=>/^ko/i.test(v.lang))||null;}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
+function speak(text,force){if(!('speechSynthesis' in window))return;
+ if(!force&&!App.settings.autoSpeak)return;
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=.9;if(koVoice)u.voice=koVoice;speechSynthesis.speak(u);}catch(e){}}
+
+/* ================= 存储与状态 ================= */
+const K_SET='yonsei-app-settings-v1',K_PR='yonsei-app-progress-v1',K_ST='yonsei-app-streak-v1';
+const INTERVAL=[10*60e3,864e5,2*864e5,4*864e5,7*864e5,15*864e5];
+const App={
+ settings:Object.assign({book:'yonsei1',chapter:'all',unit:'all',filter:'all',order:'seq',group:20,autoSpeak:true},
+   JSON.parse(localStorage.getItem(K_SET)||'{}')),
+ progress:JSON.parse(localStorage.getItem(K_PR)||'{}'),
+ streak:Object.assign({date:'',count:0,last:''},JSON.parse(localStorage.getItem(K_ST)||'{}')),
+ books:{},
+ saveSettings(){localStorage.setItem(K_SET,JSON.stringify(this.settings));},
+ saveProgress(){localStorage.setItem(K_PR,JSON.stringify(this.progress));},
+ saveStreak(){localStorage.setItem(K_ST,JSON.stringify(this.streak));},
+ async loadBook(id){if(this.books[id])return this.books[id];
+   const r=await fetch(`data/${id}.json`);if(!r.ok)throw new Error('词库加载失败');
+   const rows=await r.json();this.books[id]=rows;return rows;},
+ rows(){return this.books[this.settings.book]||[];},
+ /* 按范围/筛选/顺序得到候选（未截取每组数量） */
+ candidates(){
+  const s=this.settings;let rows=this.rows().slice();
+  if(s.chapter!=='all')rows=rows.filter(w=>String(w.chapter)===String(s.chapter));
+  if(s.unit!=='all')rows=rows.filter(w=>String(w.unit)===String(s.unit));
+  const now=Date.now();
+  if(s.filter==='due')rows=rows.filter(w=>{const p=this.progress[w.id];return p&&(p.due||0)<=now;});
+  if(s.filter==='wrong')rows=rows.filter(w=>this.progress[w.id]&&(this.progress[w.id].wrong||0)>0);
+  if(s.order==='shuffle')shuffle(rows);
+  return rows;
+ },
+ group(){return this.candidates().slice(0,this.settings.group);},
+ getP(id){return this.progress[id]||(this.progress[id]={seen:0,correct:0,wrong:0,level:0,due:0});},
+ grade(id,ok){const p=this.getP(id);p.seen++;
+   if(ok){p.correct++;p.level=Math.min(5,(p.level||0)+1);p.due=Date.now()+INTERVAL[p.level];p.wrong=0;}
+   else{p.wrong=(p.wrong||0)+1;p.level=0;p.due=Date.now()+INTERVAL[0];}
+   this.saveProgress();this.bump();},
+ touch(id){const p=this.getP(id);p.seen++;this.saveProgress();this.bump();},
+ bump(){const t=todayStr();if(this.streak.date!==t){
+   if(this.streak.last&&dayDiff(this.streak.last,t)===1)this.streak.count++;
+   else if(this.streak.last!==t)this.streak.count=1;
+   this.streak.date=t;this.streak.last=t;this.saveStreak();renderStreak();}},
+ stats(){const all=this.rows(),now=Date.now();let seen=0,due=0,wrong=0,correct=0,seenTimes=0;
+   for(const w of all){const p=this.progress[w.id];if(p&&p.seen){seen++;seenTimes+=p.seen;correct+=p.correct||0;
+     if(p.due<=now)due++;if(p.wrong>0)wrong++;}}
+   return {total:all.length,seen,due,wrong,acc:seenTimes?Math.round(correct/seenTimes*100):0};}
+};
+function renderStreak(){$('streakNum').textContent=App.streak.count||0;}
+
+/* ================= 手写识别引擎（单例，移植自验证版） ================= */
+const Recognizer={session:null,dict:[],ready:false,loading:false,
+ async init(onState){
+  if(this.ready){onState&&onState('ok');return true;}if(this.loading)return this._wait;
+  this.loading=true;onState&&onState('loading');
+  this._wait=(async()=>{try{
+    if(typeof ort==='undefined')throw new Error('runtime missing');
+    const txt=await(await fetch('models/dict.txt')).text();
+    this.dict=txt.split(/\r?\n/).filter(Boolean);
+    ort.env.wasm.wasmPaths=new URL('vendor/',document.baseURI).href;
+    ort.env.wasm.numThreads=1;ort.env.wasm.simd=true;ort.env.wasm.proxy=false;
+    this.session=await ort.InferenceSession.create('models/rec_korean_hw.onnx',{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+    this.ready=true;onState&&onState('ok');return true;
+  }catch(e){console.error(e);onState&&onState('err',e.message);return false;}
+  finally{this.loading=false;}})();
+  return this._wait;
+ },
+ tensorFrom(pad){
+  const ctx=pad.getContext('2d');const sw=pad.width,sh=pad.height;
+  const img=ctx.getImageData(0,0,sw,sh).data;
+  let minX=sw,minY=sh,maxX=-1,maxY=-1,found=false;
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const a=img[(y*sw+x)*4+3];
+    if(a>24){found=true;if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}}
+  if(!found)return null;
+  const cw=maxX-minX+1,ch=maxY-minY+1,padPx=Math.round(Math.max(cw,ch)*.1)+8;
+  const pcw=cw+padPx*2,pch=ch+padPx*2;
+  const crop=document.createElement('canvas');crop.width=pcw;crop.height=pch;
+  crop.getContext('2d').fillStyle='#fff';crop.getContext('2d').fillRect(0,0,pcw,pch);
+  crop.getContext('2d').drawImage(pad,minX,minY,cw,ch,padPx,padPx,cw,ch);
+  const H=48;let W=Math.max(8,Math.ceil(H*pcw/pch));if(W>1024)W=1024;
+  const rs=document.createElement('canvas');rs.width=W;rs.height=H;
+  const rc=rs.getContext('2d');rc.fillStyle='#fff';rc.fillRect(0,0,W,H);rc.imageSmoothingQuality='high';rc.drawImage(crop,0,0,W,H);
+  const d=rc.getImageData(0,0,W,H).data,n=W*H,out=new Float32Array(3*n);
+  for(let i=0;i<n;i++){const g=(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2])/255,v=(g-.5)/.5;out[i]=v;out[n+i]=v;out[2*n+i]=v;}
+  return {data:out,W,H};
+ },
+ decode(probs,dims){const T=dims[1],C=dims[2],D=this.dict;let out='',prev=-1;
+  for(let t=0;t<T;t++){let best=0,bv=-Infinity,base=t*C;
+   for(let c=0;c<C;c++){const v=probs[base+c];if(v>bv){bv=v;best=c;}}
+   if(best!==0&&best!==prev){if(best>=1&&best<=D.length)out+=D[best-1];else if(best===D.length+1)out+=' ';}
+   prev=best;}
+  try{out=out.normalize('NFC');}catch(e){}return out;
+ },
+ async recognize(pad){
+  if(!this.ready)throw new Error('model not ready');
+  const t=this.tensorFrom(pad);if(!t)return '';
+  const tensor=new ort.Tensor('float32',t.data,[1,3,t.H,t.W]);
+  const feeds={[this.session.inputNames[0]]:tensor};
+  const res=await this.session.run(feeds);
+  const o=res[this.session.outputNames[0]];
+  return this.decode(o.data,o.dims).trim();
+ }
+};
+
+/* ================= 画板工厂（临摹/默写共用） ================= */
+const BW=1000,BH=300,DPR=Math.min(2,window.devicePixelRatio||1);
+function createBoard(mount){
+ mount.innerHTML=`<div class="board-wrap">
+   <canvas class="bg" width="${BW}" height="${BH}"></canvas>
+   <canvas class="pad" width="${BW}" height="${BH}"></canvas>
+   <div class="board-hint">在格子里书写</div></div>`;
+ const bg=mount.querySelector('.bg'),pad=mount.querySelector('.pad'),hint=mount.querySelector('.board-hint');
+ const bx=bg.getContext('2d'),px=pad.getContext('2d');
+ for(const c of [bg,pad]){c.width=BW*DPR;c.height=BH*DPR;c.getContext('2d').setTransform(DPR,0,0,DPR,0,0);}
+ const strokes=[];let drawing=false,cur=null,showModel=true;
+ function layout(word){const chars=[...word],steps=chars.map(c=>c===' '?.6:1),tot=steps.reduce((a,b)=>a+b,0);
+  const cell=Math.max(46,Math.min(150,(BW-90)/Math.max(1,tot),BH*.62)),gap=cell*.1;
+  const ws=steps.map(u=>u*cell),tw=ws.reduce((a,b)=>a+b,0)+gap*(chars.length-1);
+  let x=(BW-tw)/2;const y=(BH-cell)/2;
+  return chars.map((ch,i)=>{const it={ch,x,w:ws[i],cell,y};x+=ws[i]+gap;return it;});}
+ function drawBg(){bx.clearRect(0,0,BW,BH);bx.fillStyle='#fff';bx.fillRect(0,0,BW,BH);
+  const items=cur?layout(cur):[];
+  for(const it of items){if(it.ch===' ')continue;
+   bx.beginPath();bx.roundRect(it.x,it.y,it.w,it.cell,12);bx.fillStyle='#fbfcfe';bx.fill();
+   bx.lineWidth=1.5;bx.strokeStyle='#e3e7ef';bx.stroke();
+   bx.beginPath();bx.setLineDash([6,7]);bx.strokeStyle='#eef1f6';
+   bx.moveTo(it.x+8,it.y+it.cell/2);bx.lineTo(it.x+it.w-8,it.y+it.cell/2);bx.stroke();bx.setLineDash([]);
+   if(showModel){bx.fillStyle='rgba(79,70,229,.17)';bx.font=`700 ${it.cell*.72}px ${KO_FONT}`;
+    bx.textAlign='center';bx.textBaseline='middle';bx.fillText(it.ch,it.x+it.w/2,it.y+it.cell/2+2);}}
+  hint.style.display=strokes.length?'none':'flex';}
+ function redraw(){px.clearRect(0,0,BW,BH);px.lineCap='round';px.lineJoin='round';px.strokeStyle='#1f2937';
+  const w0=cur?Math.max(7,Math.min(13,(layout(cur)[0]?.cell||100)*.09)):10;px.lineWidth=w0;
+  for(const s of strokes){if(s.length<2)continue;px.beginPath();px.moveTo(s[0].x,s[0].y);
+   for(let i=1;i<s.length;i++){const p=s[i],q=s[i-1],mx=(p.x+q.x)/2,my=(p.y+q.y)/2;px.quadraticCurveTo(q.x,q.y,mx,my);}px.stroke();}
+  hint.style.display=strokes.length?'none':'flex';}
+ function pos(e){const r=pad.getBoundingClientRect();return{x:(e.clientX-r.left)*BW/r.width,y:(e.clientY-r.top)*BH/r.height};}
+ pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);drawing=true;
+  strokes.push([pos(e)]);redraw();boardEvents.onStroke&&boardEvents.onStroke();});
+ pad.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const p=pos(e),s=strokes[strokes.length-1],last=s[s.length-1];
+  if(!last||Math.hypot(p.x-last.x,p.y-last.y)>1.2)s.push(p);});
+ const end=()=>{if(!drawing)return;drawing=false;redraw();boardEvents.onEnd&&boardEvents.onEnd();};
+ pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',end);
+ const boardEvents={onStroke:null,onEnd:null};
+ return {setWord(w,model){cur=w;showModel=model;strokes.length=0;drawBg();redraw();},
+  setModel(v){showModel=v;drawBg();},
+  clear(){strokes.length=0;drawBg();redraw();},undo(){strokes.pop();redraw();},
+  pad,events:boardEvents,hasInk(){return strokes.length>0;}};
+}
+
+/* ================= 背单词模块（卡片 + 选词） ================= */
+const Learn={mode:'card',queue:[],i:0,flipped:false,retries:new Map(),answered:false,session:{n:0,correct:0},
+ mount(){this.el=$('view-learn');
+  this.el.addEventListener('click',e=>{const b=e.target.closest('button[data-m]');
+    if(b&&b.dataset.m!==this.mode){this.mode=b.dataset.m;this.render();}});
+  this.render();},
+ rebuild(){this.queue=App.group();this.i=0;this.retries.clear();this.session={n:0,correct:0};this.render();},
+ render(){
+  if(!this.queue.length){this.el.innerHTML=emptyHTML('🎉','当前范围没有单词','试试在右上角“学习范围”里切换课/单元，或把练习范围改为“全部词”。',
+    `<button class="btn primary" id="lOpen">调整学习范围</button>`);
+   $('lOpen').onclick=openSheet;return;}
+  const w=this.queue[this.i];
+  const pct=Math.round(this.i/this.queue.length*100);
+  const head=`<div class="study-head">
+      <span class="counter">${this.i+1} / ${this.queue.length}</span>
+      <div class="seg" style="width:auto">
+        <button data-m="card" class="${this.mode==='card'?'active':''}">记卡片</button>
+        <button data-m="quiz" class="${this.mode==='quiz'?'active':''}">选词</button>
+      </div></div>
+    <div class="bar" style="margin-bottom:12px"><i style="width:${pct}%"></i></div>`;
+  if(this.mode==='card')this.renderCard(head,w);else this.renderQuiz(head,w);
+ },
+ renderCard(head,w){
+  this.flipped=false;
+  this.el.innerHTML=`${head}
+   <div class="card flash" id="flash">
+     <button class="icon-btn speak-fab" id="speak">🔊</button>
+     <div class="word">${w.word}</div>
+     <div class="pos">${posOf(w)}</div>
+     <div class="meaning" id="meaning" hidden>${mean(w)}</div>
+     <div class="hint" id="hint">点卡片显示释义</div>
+   </div>
+   <div class="know-row" id="knowRow" hidden>
+     <button class="btn btn-no" id="no">不认识</button>
+     <button class="btn btn-yes" id="yes">认识</button>
+   </div>
+   <div id="fb"></div>`;
+  const flip=()=>{this.flipped=true;$('meaning').hidden=false;$('hint').hidden=true;$('knowRow').hidden=false;speak(w.word);};
+  $('flash').onclick=e=>{if(e.target.closest('#speak'))return;if(!this.flipped)flip();};
+  $('speak').onclick=e=>{e.stopPropagation();speak(w.word,true);};
+  $('yes').onclick=()=>{App.grade(w.id,true);this.next(w,true);};
+  $('no').onclick=()=>{App.grade(w.id,false);this.next(w,false);};
+  if(App.settings.autoSpeak)setTimeout(()=>speak(w.word),120);
+ },
+ next(w,ok){
+  this.session.n++;if(ok)this.session.correct++;
+  if(!ok){const r=(this.retries.get(w.id)||0)+1;this.retries.set(w.id,r);
+    if(r<=2)this.queue.push(w);}
+  this.i++;
+  if(this.i>=this.queue.length)this.done();else this.render();
+ },
+ renderQuiz(head,w){
+  this.answered=false;
+  const dir=Math.random()<.5?'k2z':'z2k'; // 看韩选义 / 看义选韩
+  const key=dir==='k2z'?'meaning':'word';
+  const pool=App.rows();
+  const used=new Set([w[key]]);const distract=[];
+  for(const x of shuffle(pool.filter(x=>x.id!==w.id))){const t=x[key];if(t&&!used.has(t)){used.add(t);distract.push(x);if(distract.length===3)break;}}
+  const opts=shuffle([w,...distract]);
+  this.el.innerHTML=`${head}
+   <div class="card">
+     <div class="q-prompt">
+       ${dir==='k2z'?`<div class="word">${w.word}</div><div class="sub">选出正确释义</div>`
+                    :`<div class="meaning">${mean(w)}</div><div class="sub">选出正确的韩语 · 可点 🔊 听音</div>`}
+       <button class="icon-btn" id="qSpeak" style="margin-top:8px">🔊</button>
+     </div>
+     <div class="opts" id="opts">
+       ${opts.map((x,i)=>`<button class="opt ${dir==='k2z'?'zh':''}" data-id="${x.id}">
+          <span class="tag">${i+1}</span><span class="txt">${dir==='k2z'?mean(x):x.word}</span></button>`).join('')}
+     </div>
+     <div class="feedback" id="fb"></div>
+     <div class="btn-row" style="margin-top:12px"><button class="btn primary" id="qNext" hidden>下一题 →</button></div>
+   </div>`;
+  $('qSpeak').onclick=()=>speak(w.word,true);
+  if(dir==='z2k'&&App.settings.autoSpeak)setTimeout(()=>speak(w.word),120);
+  const fb=$('fb');
+  $('opts').querySelectorAll('.opt').forEach(btn=>{
+   btn.onclick=()=>{if(this.answered)return;this.answered=true;
+    const id=btn.dataset.id,correct=id===w.id;
+    $('opts').querySelectorAll('.opt').forEach(b=>{b.classList.add('locked');
+      if(b.dataset.id===w.id)b.classList.add('correct');});
+    if(!correct){btn.classList.add('wrong');App.grade(w.id,false);
+      fb.className='feedback show bad';fb.innerHTML=`<span>正确：<span class="big">${w.word}</span> ${mean(w)}`;}
+    else{App.grade(w.id,true);fb.className='feedback show ok';fb.innerHTML=`<span class="big">✓ 答对了</span><span>${w.word} · ${mean(w)}</span>`;speak(w.word,true);}
+    this.session.n++;if(correct)this.session.correct++;
+    $('qNext').hidden=false;};
+  });
+  $('qNext').onclick=()=>{this.i++;if(this.i>=this.queue.length)this.done();else this.render();};
+ },
+ done(){
+  const n=this.session.n,c=this.session.correct,acc=n?Math.round(c/n*100):0;
+  this.el.innerHTML=`<div class="card empty">
+    <div class="big-emoji">🎉</div><h3>本组完成</h3>
+    <div class="stat-grid"><div class="it"><b>${n}</b><span>练习次数</span></div>
+      <div class="it"><b>${acc}%</b><span>正确率</span></div>
+      <div class="it"><b>${App.stats().wrong}</b><span>错词本</span></div></div>
+    <div class="btn-row"><button class="btn" id="lAgain">再来一组</button>
+      <button class="btn primary" id="lScope">换范围</button></div>
+  </div>`;
+  $('lAgain').onclick=()=>this.rebuild();$('lScope').onclick=openSheet;
+ },
+ onShow(){if(!this.queue.length)this.rebuild();}
+};
+function posOf(w){return w.meaning?((w.meaning.match(/^[（(]([^）)]+)[）)]/)||[])[1]||''):'';}
+function mean(w){return (w.meaning||'').replace(/^[（(][^）)]*[）)]\s*/,'');}
+function emptyHTML(e,t,d,btn){return `<div class="card empty"><div class="big-emoji">${e}</div><h3>${t}</h3><p>${d}</p>${btn||''}</div>`;}
+
+/* ================= 手写 / 临摹 模块 ================= */
+function createDrill(tab,{copy}){
+ const el=document.getElementById('view-'+tab);
+ const $=id=>el.querySelector('#'+id);
+ const D={queue:[],i:0,board:null,recognizing:false,autoTimer:null,showModel:copy,modelState:'',
+  mount(){
+   el.innerHTML=`
+    <div class="card">
+      <div class="write-prompt">
+        <button class="icon-btn" id="dSpeak">🔊</button>
+        <div><div class="m-meaning" id="dMeaning">—</div>
+          <div class="counter" id="dInfo"></div></div>
+        <div class="sp"></div>
+        <div class="target ${copy?'':'hide'}" id="dTarget">—</div>
+      </div>
+      <div id="board"></div>
+      <div class="feedback" id="dFb"></div>
+      <div class="mini-actions">
+        <button class="btn" id="dUndo">↩ 撤销</button>
+        <button class="btn" id="dClear">🧹 清除</button>
+        <button class="btn" id="dPeek">${copy?'隐藏范字':'看范字'}</button>
+        ${copy?'':'<button class="btn primary" id="dRec">🔍 识别</button>'}
+        <button class="btn ok" id="dNext">下一词 →</button>
+      </div>
+      ${copy?'':`<div style="margin-top:9px"><span class="badge" id="dBadge"><span class="dot"></span><span id="dModel">手写模型准备中…</span></span></div>`}
+    </div>
+    <div class="card"><div class="study-head"><span class="counter" id="dCount"></span></div>
+      <div class="bar"><i id="dBar"></i></div></div>`;
+   this.board=createBoard($('board'));
+   $('dSpeak').onclick=()=>this.cur()&&speak(this.cur().word,true);
+   $('dUndo').onclick=()=>this.board.undo();
+   $('dClear').onclick=()=>{this.board.clear();this.fb('','');};
+   $('dNext').onclick=()=>this.next();
+   $('dPeek').onclick=()=>{this.showModel=!this.showModel;this.board.setModel(this.showModel);
+      $('dPeek').textContent=this.showModel?'隐藏范字':'看范字';};
+   if(!copy){
+    $('dRec').onclick=()=>this.recognize();
+    this.board.events.onEnd=()=>{clearTimeout(this.autoTimer);
+      if(Recognizer.ready&&this.board.hasInk())this.autoTimer=setTimeout(()=>this.recognize(),900);};
+    Recognizer.init((st,msg)=>this.modelBadge(st,msg));
+   }
+  },
+  modelBadge(st,msg){const b=$('dBadge'),t=$('dModel');if(!b)return;
+   if(st==='ok'){b.className='badge ok';t.textContent='识别就绪';}
+   else if(st==='err'){b.className='badge err';t.textContent='模型未就绪（可先默写/临摹）';}
+   else{b.className='badge';t.textContent='模型加载中（约25MB）…';}},
+  rebuild(){this.queue=App.group();this.i=0;this.showModel=copy;
+   if(this.queue.length&&!el.querySelector('#dMeaning'))this.mount();
+   this.show();},
+  cur(){return this.queue[this.i];},
+  onShow(){if(!this.queue.length)this.rebuild();
+    setTimeout(()=>window.dispatchEvent(new Event('resize')),50);},
+  show(){
+   if(!this.queue.length){el.innerHTML=emptyHTML('🎉','当前范围没有单词','请在右上角切换课/单元或范围。',
+     `<button class="btn primary" id="dOpen">调整范围</button>`);$('dOpen').onclick=openSheet;return;}
+   const w=this.cur();
+   $('dMeaning').textContent=mean(w);
+   $('dTarget').textContent=w.word;
+   $('dTarget').classList.toggle('hide',!copy);
+   $('dInfo').textContent=`${App.settings.book==='yonsei1'?'延世1':'延世2'} · 第${w.chapter}课`+(w.unit?` · U${w.unit}`:'');
+   $('dCount').textContent=`${this.i+1} / ${this.queue.length}`;
+   $('dBar').style.width=Math.round(this.i/this.queue.length*100)+'%';
+   this.fb('','');
+   this.showModel=copy;
+   this.board.setWord(w.word,copy);
+   const pk=$('dPeek');if(pk)pk.textContent=copy?'隐藏范字':'看范字';
+   if(App.settings.autoSpeak)setTimeout(()=>speak(w.word),250);
+  },
+  fb(kind,html){const f=$('dFb');if(!kind){f.className='feedback';f.innerHTML='';return;}
+   f.className='feedback show '+kind;f.innerHTML=html;},
+  async recognize(){
+   if(this.recognizing)return;const w=this.cur();if(!w)return;
+   if(!Recognizer.ready){const ok=await Recognizer.init((st,m)=>this.modelBadge(st,m));if(!ok){this.fb('warn','识别模型还没加载好','可先在纸上/格中练习，或稍后再试。');return;}}
+   if(!this.board.hasInk()){this.fb('warn','请先书写','在格子里写下韩语后再识别。');return;}
+   this.recognizing=true;const btn=$('dRec');if(btn){btn.disabled=true;btn.textContent='识别中…';}
+   try{const pred=await Recognizer.recognize(this.board.pad);this.judge(pred,w);}
+   catch(e){this.fb('bad','识别出错',String(e.message||e).slice(0,120));}
+   finally{this.recognizing=false;if(btn){btn.disabled=false;btn.textContent='🔍 识别';}}
+  },
+  judge(pred,w){
+   const a=norm(pred),b=norm(w.word),dist=lev(a,b),sim=b.length?1-dist/Math.max(a.length,b.length):0;
+   if(a===b){App.grade(w.id,true);
+     this.fb('ok',`<span class="big">✓ ${pred}</span><span>写对了！点“下一词”继续。</span>`);speak(w.word,true);}
+   else if(sim>=.7){App.grade(w.id,false);
+     this.fb('warn',`<span>识别为 <span class="big">${pred||'（空）'}</span>，目标 <span class="big">${w.word}</span>（${Math.round(sim*100)}%）。订正后可再识别。</span>`);}
+   else{App.grade(w.id,false);
+     this.fb('bad',`<span>识别为 <span class="big">${pred||'（空）'}</span>，目标 <span class="big">${w.word}</span>。可清除重写或看范字。</span>`);}
+  },
+  next(){const w=this.cur();if(copy&&w)App.touch(w.id);
+   if(this.i<this.queue.length-1){this.i++;this.show();}
+   else{this.fb('ok','🎉 本组写完啦','可切换范围或“换一组”再来。');toast('本组完成 🎉');}
+  }
+ };
+ D.mount();return D;
+}
+const Write=createDrill('write',{copy:false});
+const Copy=createDrill('copy',{copy:true});
+
+/* ================= Tab 切换 ================= */
+const Modules={learn:Learn,write:Write,copy:Copy};
+document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.tabbar button').forEach(x=>x.classList.toggle('active',x===b));
+ const t=b.dataset.tab;
+ for(const k in Modules)$('view-'+k).hidden=(k!==t);
+ Modules[t].onShow&&Modules[t].onShow();
+ window.scrollTo(0,0);
+});
+Learn.mount();
+
+/* ================= 设置弹层 ================= */
+const mask=$('scopeMask');
+function openSheet(){fillSheet();mask.hidden=false;}
+function closeSheet(){mask.hidden=true;}
+$('scopeBtn').onclick=openSheet;$('scopeClose').onclick=closeSheet;
+mask.addEventListener('click',e=>{if(e.target===mask)closeSheet();});
+function fillSelects(){
+ const rows=App.rows(),s=App.settings;
+ const chs=[...new Set(rows.map(w=>w.chapter).filter(Boolean))].sort((a,b)=>a-b);
+ $('setChapter').innerHTML='<option value="all">全部课</option>'+chs.map(c=>`<option value="${c}">第 ${c} 课</option>`).join('');
+ if(s.chapter!=='all'&&!chs.includes(Number(s.chapter)))s.chapter='all';
+ $('setChapter').value=s.chapter;
+ fillUnits();
+}
+function fillUnits(){
+ const s=App.settings,rows=App.rows();
+ let us;
+ if(s.chapter==='all')us=[...new Set(rows.map(w=>w.unit).filter(Boolean))].sort((a,b)=>a-b);
+ else us=[...new Set(rows.filter(w=>String(w.chapter)===String(s.chapter)).map(w=>w.unit).filter(Boolean))].sort((a,b)=>a-b);
+ $('setUnit').innerHTML='<option value="all">全部单元</option>'+us.map(u=>`<option value="${u}">U${u}</option>`).join('');
+ if(s.unit!=='all'&&!us.includes(Number(s.unit)))s.unit='all';
+ $('setUnit').value=s.unit;
+}
+function markSeg(id,v){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('active',b.dataset.v===String(v)));}
+function fillSheet(){
+ $('setBook').value=App.settings.book;fillSelects();
+ markSeg('setFilter',App.settings.filter);markSeg('setOrder',App.settings.order);markSeg('setGroup',App.settings.group);
+ $('setSpeak').checked=App.settings.autoSpeak;
+ const st=App.stats();
+ $('scopeStats').innerHTML=`<div class="it"><b>${st.total}</b><span>总词数</span></div>
+   <div class="it"><b>${st.seen}</b><span>已学</span></div>
+   <div class="it"><b>${st.due}</b><span>待复习</span></div>
+   <div class="it"><b>${st.wrong}</b><span>错词</span></div>
+   <div class="it"><b>${st.acc}%</b><span>累计正确率</span></div>
+   <div class="it"><b>${App.streak.count}</b><span>连续天数</span></div>`;
+}
+$('setBook').onchange=async e=>{App.settings.book=e.target.value;App.settings.chapter='all';App.settings.unit='all';
+ App.saveSettings();await App.loadBook(App.settings.book);fillSelects();refreshAll();};
+$('setChapter').onchange=e=>{App.settings.chapter=e.target.value;App.settings.unit='all';App.saveSettings();fillUnits();refreshAll();};
+$('setUnit').onchange=e=>{App.settings.unit=e.target.value;App.saveSettings();refreshAll();};
+for(const [id,key] of [['setFilter','filter'],['setOrder','order'],['setGroup','group']]){
+ document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{
+  App.settings[key]=(key==='group')?Number(b.dataset.v):b.dataset.v;App.saveSettings();markSeg(id,App.settings[key]);refreshAll();});
+}
+$('setSpeak').onchange=e=>{App.settings.autoSpeak=e.target.checked;App.saveSettings();};
+function refreshAll(){updateScopeLabel();Learn.rebuild();Write.rebuild();Copy.rebuild();}
+function updateScopeLabel(){
+ const s=App.settings;const b=s.book==='yonsei1'?'延世1':'延世2';
+ let t=b;
+ if(s.chapter!=='all')t+=` · 第${s.chapter}课`;else t+=' · 全部';
+ if(s.unit!=='all')t+=` U${s.unit}`;
+ if(s.filter==='due')t+=' · 待复习';if(s.filter==='wrong')t+=' · 错词';
+ $('scopeBtn').textContent=t+' ▾';
+}
+$('exportBtn').onclick=()=>{const data=JSON.stringify({settings:App.settings,progress:App.progress,streak:App.streak},null,2);
+ const a=document.createElement('a');a.download='延世韩语学习备份_'+todayStr()+'.json';
+ a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const d=JSON.parse(r.result);
+   if(d.progress)App.progress=d.progress;if(d.settings)Object.assign(App.settings,d.settings);if(d.streak)App.streak=d.streak;
+   App.saveProgress();App.saveSettings();App.saveStreak();renderStreak();updateScopeLabel();refreshAll();toast('导入成功');closeSheet();
+  }catch(err){toast('备份文件无法识别');}};r.readAsText(f);};
+$('resetBtn').onclick=()=>{if(confirm('确定清空本机全部学习进度、错词和打卡吗？此操作不可恢复（建议先备份）。')){
+  App.progress={};App.streak={date:'',count:0,last:''};App.saveProgress();App.saveStreak();
+  renderStreak();refreshAll();fillSheet();toast('已清空');}};
+
+/* ================= 启动 ================= */
+(async function main(){
+ renderStreak();updateScopeLabel();
+ try{
+  await App.loadBook(App.settings.book);
+  fillSelects();
+  Learn.rebuild();Write.rebuild();Copy.rebuild();
+ }catch(e){
+  $('view-learn').innerHTML=emptyHTML('⚠️','词库加载失败',String(e.message||e)+'。请通过本地服务或线上网址访问，不要直接双击文件。');
+ }
+})();
+})();
+</script>
+</body>
+</html>
