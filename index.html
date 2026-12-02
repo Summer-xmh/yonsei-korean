@@ -97,18 +97,32 @@ select{font-family:inherit}
 .opt.locked{pointer-events:none;opacity:.85}
 .opt.correct.locked,.opt.wrong.locked{opacity:1}
 
-/* 手写 */
-.write-prompt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.write-prompt .m-meaning{font-size:21px;font-weight:800}
-.write-prompt .sp{flex:1}
-.target{font-family:var(--ko);font-size:26px;font-weight:800;color:var(--brand);letter-spacing:2px}
-.target.hide{filter:blur(9px);user-select:none;color:var(--muted)}
-.board-wrap{position:relative;width:100%;border-radius:15px;overflow:hidden;border:1px solid var(--line);background:#fff;touch-action:none;margin-top:12px}
-.board-wrap canvas{display:block;width:100%;height:auto}
-#pad{position:absolute;inset:0;cursor:crosshair}
-.board-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#c3c8d2;font-size:15px;pointer-events:none;letter-spacing:2px}
-.mini-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
-.mini-actions .btn{width:auto;flex:1 1 auto;padding:11px 12px;font-size:14px}
+/* 手写 / 临摹 */
+.write-top{display:flex;align-items:center;gap:11px}
+.write-top .m-meaning{font-size:20px;font-weight:800;line-height:1.25}
+.write-top .sub{font-size:12px;color:var(--muted);margin-top:3px}
+.write-top .sp{flex:1}
+.mini-btn{width:auto!important;flex:none!important;padding:9px 14px!important;font-size:13.5px!important}
+.slot-row{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:9px 0 1px;min-height:44px}
+.slot{width:38px;height:46px;border-radius:11px;border:1.5px solid var(--line);background:#f6f7fb;
+  display:inline-flex;align-items:center;justify-content:center;font-family:var(--ko);font-size:24px;font-weight:800;color:var(--brand);
+  transition:background .15s,border-color .15s}
+.slot.done{background:var(--ok-bg);border-color:#86efac;color:#065f46}
+.slot.current{border-color:var(--brand);background:#fff;animation:pulse 1.5s ease-in-out infinite}
+.slot.error{border-color:var(--bad);background:var(--bad-bg);animation:shake .35s}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 2px rgba(79,70,229,.10)}50%{box-shadow:0 0 0 5px rgba(79,70,229,.18)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.big-board{position:relative;width:100%;height:min(67vh,720px);min-height:250px;border-radius:16px;overflow:hidden;
+  border:1.5px solid var(--line);background:#fff;touch-action:none;margin-top:10px;user-select:none;-webkit-user-select:none}
+.big-board canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.big-board .model-char{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;
+  font-family:var(--ko);font-weight:800;color:rgba(79,70,229,.15);pointer-events:none;line-height:1}
+.big-board canvas.bg{z-index:0}
+.big-board canvas.pad{z-index:2;cursor:crosshair}
+.big-board .board-hint{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;
+  color:#c6cad4;font-size:16px;pointer-events:none;letter-spacing:3px}
+.write-actions{display:flex;gap:8px;margin-top:10px}
+.write-actions .btn{width:auto;flex:1 1 0;padding:12px 6px;font-size:14px;white-space:nowrap}
 .badge{font-size:12px;padding:6px 10px;border-radius:999px;background:#f3f4f6;color:var(--muted);display:inline-flex;gap:6px;align-items:center;font-weight:700}
 .badge.ok{background:var(--ok-bg);color:var(--ok)}
 .badge.err{background:var(--bad-bg);color:var(--bad)}
@@ -118,6 +132,7 @@ select{font-family:inherit}
 .empty{text-align:center;padding:40px 22px;color:var(--muted)}
 .empty .big-emoji{font-size:46px;margin-bottom:8px}
 .empty h3{color:var(--ink);margin:6px 0}
+.prog-card{padding:10px 14px;margin-bottom:8px}.prog-card .study-head{margin-bottom:6px}
 .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
 .stat-grid .it{background:#f7f8fc;border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
 .stat-grid b{display:block;font-size:22px}
@@ -258,14 +273,86 @@ function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;cons
  return dp[m][n];}
 let toastTimer;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1800);}
 
-/* ================= 发音 ================= */
-let koVoice=null;
-function pickVoice(){const vs=('speechSynthesis' in window)?speechSynthesis.getVoices():[];
- koVoice=vs.find(v=>/ko[-_]?KR/i.test(v.lang))||vs.find(v=>/^ko/i.test(v.lang))||null;}
-if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
-function speak(text,force){if(!('speechSynthesis' in window))return;
- if(!force&&!App.settings.autoSpeak)return;
- try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=.9;if(koVoice)u.voice=koVoice;speechSynthesis.speak(u);}catch(e){}}
+/* ================= 音效（WebAudio 合成，无需音频文件） ================= */
+const SFX={ctx:null,
+ unlock(){try{
+   if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)this.ctx=new AC();}
+   if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume();
+ }catch(e){}},
+ tone(freq,start,dur,type,vol){const c=this.ctx;if(!c)return;
+   const o=c.createOscillator(),g=c.createGain();o.type=type||'triangle';o.frequency.value=freq;
+   const t0=c.currentTime+start;
+   g.gain.setValueAtTime(.0001,t0);
+   g.gain.exponentialRampToValueAtTime(vol||.18,t0+.015);
+   g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+   o.connect(g);g.connect(c.destination);o.start(t0);o.stop(t0+dur+.03);},
+ ok(){this.unlock();this.tone(880,0,.12,'triangle',.2);this.tone(1318.5,.09,.26,'triangle',.18);},
+ bad(){this.unlock();this.tone(196,0,.15,'sine',.16);this.tone(146.8,.12,.3,'sine',.15);},
+ win(){this.unlock();[523.25,659.25,783.99,1046.5].forEach((f,i)=>this.tone(f,i*.09,.24,'triangle',.17));}
+};
+
+/* ================= 发音（系统韩语语音 + 在线兜底） ================= */
+const TTS={voice:null,ready:null,
+ init(){
+   if(!('speechSynthesis' in window)){this.ready=Promise.resolve();return;}
+   const load=()=>{const vs=speechSynthesis.getVoices()||[];
+     this.voice=vs.find(v=>/ko[-_]?(KR|KP)/i.test(v.lang))||vs.find(v=>/^ko/i.test(v.lang))||null;};
+   load();
+   this.ready=new Promise(res=>{
+     let done=false;const fin=()=>{if(!done){done=true;res();}};
+     speechSynthesis.addEventListener?.('voiceschanged',()=>{load();fin();});
+     let n=0;const t=setInterval(()=>{const vs=speechSynthesis.getVoices()||[];if(vs.length||++n>8){load();clearInterval(t);fin();}},200);
+   });
+ },
+ unlock(){try{if('speechSynthesis' in window){speechSynthesis.resume&&speechSynthesis.resume();}}catch(e){}},
+ online(text){ // 系统缺少韩语语音时的在线音源回退（国内源优先）
+   return new Promise(resolve=>{
+     const q=encodeURIComponent(text);let i=0;
+     const srcs=[`https://dict.youdao.com/dictvoice?audio=${q}&le=ko`,
+       `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=${q}`];
+     const next=()=>{if(i>=srcs.length)return resolve(false);
+       const a=new Audio();let done=false,tm=0;
+       const fail=()=>{if(done)return;done=true;clearTimeout(tm);try{a.removeAttribute('src');a.load();}catch(e){}i++;next();};
+       a.oncanplay=()=>{if(done)return;done=true;clearTimeout(tm);
+         try{const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+         resolve(true);};
+       a.onerror=fail;
+       tm=setTimeout(fail,6000);
+       a.src=srcs[i++];};
+     next();
+   });
+ },
+ async speak(text,force){
+   if(!text)return;
+   if(!force&&App&&App.settings&&!App.settings.autoSpeak)return;
+   SFX.unlock();this.unlock();
+   if('speechSynthesis' in window){
+     await this.ready;
+     const sysOk=await new Promise(resolve=>{
+       let settled=false;const fin=v=>{if(!settled){settled=true;resolve(v);}};
+       try{
+         speechSynthesis.cancel();
+         setTimeout(()=>{
+           let started=false;
+           const u=new SpeechSynthesisUtterance(text);
+           u.lang='ko-KR';u.rate=.9;if(this.voice)u.voice=this.voice;
+           u.onstart=()=>{started=true;};
+           u.onerror=()=>fin(false);
+           u.onend=()=>fin(started);
+           speechSynthesis.speak(u);
+           setTimeout(()=>{if(!started){try{speechSynthesis.cancel();}catch(e){}fin(false);}},1200);
+           setTimeout(()=>{if(started)fin(true);},1600);
+         },70);
+       }catch(e){fin(false);}
+     });
+     if(sysOk)return;
+   }
+   const ok=await this.online(text);
+   if(!ok)toast('当前设备没有可用的韩语发音，可在系统设置安装韩语语音包');
+ }
+};
+TTS.init();
+function speak(text,force){return TTS.speak(text,force);}
 
 /* ================= 存储与状态 ================= */
 const K_SET='yonsei-app-settings-v1',K_PR='yonsei-app-progress-v1',K_ST='yonsei-app-streak-v1';
@@ -366,49 +453,97 @@ const Recognizer={session:null,dict:[],ready:false,loading:false,
  }
 };
 
-/* ================= 画板工厂（临摹/默写共用） ================= */
-const BW=1000,BH=300,DPR=Math.min(2,window.devicePixelRatio||1);
-function createBoard(mount){
- mount.innerHTML=`<div class="board-wrap">
-   <canvas class="bg" width="${BW}" height="${BH}"></canvas>
-   <canvas class="pad" width="${BW}" height="${BH}"></canvas>
-   <div class="board-hint">在格子里书写</div></div>`;
- const bg=mount.querySelector('.bg'),pad=mount.querySelector('.pad'),hint=mount.querySelector('.board-hint');
+/* ================= 响应式大画板（single 单音节 / word 整词临摹） ================= */
+const DPR=Math.min(2.5,window.devicePixelRatio||1);
+function createBoard(container,{single=false}={}){
+ container.innerHTML=`<div class="big-board">
+   <canvas class="bg"></canvas>
+   <div class="model-char" hidden></div>
+   <canvas class="pad"></canvas>
+   <div class="board-hint">在此书写</div></div>`;
+ const wrap=container.querySelector('.big-board');
+ const bg=container.querySelector('.bg'),pad=container.querySelector('.pad'),
+       modelEl=container.querySelector('.model-char'),hint=container.querySelector('.board-hint');
  const bx=bg.getContext('2d'),px=pad.getContext('2d');
- for(const c of [bg,pad]){c.width=BW*DPR;c.height=BH*DPR;c.getContext('2d').setTransform(DPR,0,0,DPR,0,0);}
- const strokes=[];let drawing=false,cur=null,showModel=true;
- function layout(word){const chars=[...word],steps=chars.map(c=>c===' '?.6:1),tot=steps.reduce((a,b)=>a+b,0);
-  const cell=Math.max(46,Math.min(150,(BW-90)/Math.max(1,tot),BH*.62)),gap=cell*.1;
-  const ws=steps.map(u=>u*cell),tw=ws.reduce((a,b)=>a+b,0)+gap*(chars.length-1);
-  let x=(BW-tw)/2;const y=(BH-cell)/2;
-  return chars.map((ch,i)=>{const it={ch,x,w:ws[i],cell,y};x+=ws[i]+gap;return it;});}
- function drawBg(){bx.clearRect(0,0,BW,BH);bx.fillStyle='#fff';bx.fillRect(0,0,BW,BH);
-  const items=cur?layout(cur):[];
-  for(const it of items){if(it.ch===' ')continue;
-   bx.beginPath();bx.roundRect(it.x,it.y,it.w,it.cell,12);bx.fillStyle='#fbfcfe';bx.fill();
-   bx.lineWidth=1.5;bx.strokeStyle='#e3e7ef';bx.stroke();
-   bx.beginPath();bx.setLineDash([6,7]);bx.strokeStyle='#eef1f6';
-   bx.moveTo(it.x+8,it.y+it.cell/2);bx.lineTo(it.x+it.w-8,it.y+it.cell/2);bx.stroke();bx.setLineDash([]);
-   if(showModel){bx.fillStyle='rgba(79,70,229,.17)';bx.font=`700 ${it.cell*.72}px ${KO_FONT}`;
-    bx.textAlign='center';bx.textBaseline='middle';bx.fillText(it.ch,it.x+it.w/2,it.y+it.cell/2+2);}}
-  hint.style.display=strokes.length?'none':'flex';}
- function redraw(){px.clearRect(0,0,BW,BH);px.lineCap='round';px.lineJoin='round';px.strokeStyle='#1f2937';
-  const w0=cur?Math.max(7,Math.min(13,(layout(cur)[0]?.cell||100)*.09)):10;px.lineWidth=w0;
-  for(const s of strokes){if(s.length<2)continue;px.beginPath();px.moveTo(s[0].x,s[0].y);
-   for(let i=1;i<s.length;i++){const p=s[i],q=s[i-1],mx=(p.x+q.x)/2,my=(p.y+q.y)/2;px.quadraticCurveTo(q.x,q.y,mx,my);}px.stroke();}
-  hint.style.display=strokes.length?'none':'flex';}
- function pos(e){const r=pad.getBoundingClientRect();return{x:(e.clientX-r.left)*BW/r.width,y:(e.clientY-r.top)*BH/r.height};}
- pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);drawing=true;
-  strokes.push([pos(e)]);redraw();boardEvents.onStroke&&boardEvents.onStroke();});
- pad.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const p=pos(e),s=strokes[strokes.length-1],last=s[s.length-1];
-  if(!last||Math.hypot(p.x-last.x,p.y-last.y)>1.2)s.push(p);});
- const end=()=>{if(!drawing)return;drawing=false;redraw();boardEvents.onEnd&&boardEvents.onEnd();};
+ let W=0,H=0,strokes=[],drawing=false,word='',ch='',showModel=false,inputOn=true;
+
+ function drawGuide(){
+   bx.clearRect(0,0,W,H);bx.fillStyle='#fff';bx.fillRect(0,0,W,H);
+   bx.lineWidth=1;bx.setLineDash([7,8]);bx.strokeStyle='#e9edf4';
+   bx.beginPath();bx.moveTo(W/2,12);bx.lineTo(W/2,H-12);bx.moveTo(12,H/2);bx.lineTo(W-12,H/2);bx.stroke();
+   bx.setLineDash([]);bx.strokeStyle='#f2f4f8';
+   bx.beginPath();bx.moveTo(14,14);bx.lineTo(W-14,H-14);bx.moveTo(W-14,14);bx.lineTo(14,H-14);bx.stroke();
+ }
+ function drawWord(){
+   bx.clearRect(0,0,W,H);bx.fillStyle='#fff';bx.fillRect(0,0,W,H);
+   const chars=[...word];if(!chars.length)return;
+   const gap=Math.max(6,W*.012);
+   let cell=Math.min((W-28-gap*(chars.length-1))/chars.length,H*.62);
+   cell=Math.max(30,cell);
+   const tw=cell*chars.length+gap*(chars.length-1);
+   let x=Math.max(10,(W-tw)/2),y=(H-cell)/2;
+   for(const c of chars){
+     if(c===' '){x+=cell*.4+gap;continue;}
+     bx.beginPath();bx.roundRect(x,y,cell,cell,12);bx.fillStyle='#fbfcfe';bx.fill();
+     bx.lineWidth=1.5;bx.strokeStyle='#e3e7ef';bx.stroke();
+     bx.beginPath();bx.setLineDash([6,7]);bx.strokeStyle='#eef1f6';
+     bx.moveTo(x+8,y+cell/2);bx.lineTo(x+cell-8,y+cell/2);bx.stroke();bx.setLineDash([]);
+     if(showModel){bx.fillStyle='rgba(79,70,229,.18)';bx.font=`800 ${cell*.72}px ${KO_FONT}`;
+       bx.textAlign='center';bx.textBaseline='middle';bx.fillText(c,x+cell/2,y+cell/2+2);}
+     x+=cell+gap;
+   }
+ }
+ function drawBg(){
+   if(!W||!H)return;
+   if(single){drawGuide();
+     modelEl.hidden=!(showModel&&ch);
+     if(showModel&&ch){modelEl.textContent=ch;modelEl.style.fontSize=Math.min(H*.6,W*.62)+'px';}
+   }else{modelEl.hidden=true;drawWord();}
+ }
+ function redraw(){
+   px.clearRect(0,0,W,H);px.lineCap='round';px.lineJoin='round';px.strokeStyle='#1f2937';
+   px.lineWidth=single?Math.max(11,W*.034):Math.max(7,Math.min(13,H*.055));
+   for(const s of strokes){
+     if(s.length===1){px.beginPath();px.fillStyle='#1f2937';
+       px.arc(s[0].x,s[0].y,px.lineWidth/2,0,Math.PI*2);px.fill();continue;}
+     if(s.length<2)continue;
+     px.beginPath();px.moveTo(s[0].x,s[0].y);
+     for(let i=1;i<s.length;i++){const p=s[i],q=s[i-1],mx=(p.x+q.x)/2,my=(p.y+q.y)/2;
+       px.quadraticCurveTo(q.x,q.y,mx,my);}
+     px.stroke();}
+   hint.style.display=strokes.length?'none':'flex';
+ }
+ function resize(){
+   const r=wrap.getBoundingClientRect();
+   if(r.width<20||r.height<20)return;
+   W=r.width;H=r.height;
+   for(const c of [bg,pad]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR);
+     c.getContext('2d').setTransform(DPR,0,0,DPR,0,0);}
+   drawBg();redraw();
+ }
+ const ro=new ResizeObserver(()=>resize());ro.observe(wrap);
+ function pos(e){const r=pad.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+ pad.addEventListener('pointerdown',e=>{if(!inputOn)return;e.preventDefault();try{pad.setPointerCapture(e.pointerId);}catch(_){}
+   drawing=true;strokes.push([pos(e)]);redraw();events.onStroke&&events.onStroke();});
+ pad.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();
+   const p=pos(e),s=strokes[strokes.length-1],last=s[s.length-1];
+   if(!last||Math.hypot(p.x-last.x,p.y-last.y)>1)s.push(p);});
+ const end=e=>{if(!drawing)return;drawing=false;
+   try{pad.releasePointerCapture(e.pointerId);}catch(_){}
+   redraw();events.onEnd&&events.onEnd();};
  pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',end);
- const boardEvents={onStroke:null,onEnd:null};
- return {setWord(w,model){cur=w;showModel=model;strokes.length=0;drawBg();redraw();},
-  setModel(v){showModel=v;drawBg();},
-  clear(){strokes.length=0;drawBg();redraw();},undo(){strokes.pop();redraw();},
-  pad,events:boardEvents,hasInk(){return strokes.length>0;}};
+ const events={onStroke:null,onEnd:null};
+ return {
+   setChar(c,show){ch=c||'';showModel=!!show;strokes.length=0;drawBg();redraw();},
+   setWord(w,show){word=w||'';showModel=!!show;strokes.length=0;drawBg();redraw();},
+   setModel(v){showModel=!!v;drawBg();},
+   resize,
+   clear(){strokes.length=0;drawBg();redraw();},
+   enable(v){inputOn=v!==false;pad.style.pointerEvents=inputOn?'':'none';},
+   undo(){strokes.pop();redraw();},
+   hasInk(){return strokes.some(s=>s.length>0);},
+   pad,events
+ };
 }
 
 /* ================= 背单词模块（卡片 + 选词） ================= */
@@ -451,8 +586,8 @@ const Learn={mode:'card',queue:[],i:0,flipped:false,retries:new Map(),answered:f
   const flip=()=>{this.flipped=true;$('meaning').hidden=false;$('hint').hidden=true;$('knowRow').hidden=false;speak(w.word);};
   $('flash').onclick=e=>{if(e.target.closest('#speak'))return;if(!this.flipped)flip();};
   $('speak').onclick=e=>{e.stopPropagation();speak(w.word,true);};
-  $('yes').onclick=()=>{App.grade(w.id,true);this.next(w,true);};
-  $('no').onclick=()=>{App.grade(w.id,false);this.next(w,false);};
+  $('yes').onclick=()=>{SFX.ok();App.grade(w.id,true);this.next(w,true);};
+  $('no').onclick=()=>{SFX.bad();App.grade(w.id,false);this.next(w,false);};
   if(App.settings.autoSpeak)setTimeout(()=>speak(w.word),120);
  },
  next(w,ok){
@@ -492,9 +627,9 @@ const Learn={mode:'card',queue:[],i:0,flipped:false,retries:new Map(),answered:f
     const id=btn.dataset.id,correct=id===w.id;
     $('opts').querySelectorAll('.opt').forEach(b=>{b.classList.add('locked');
       if(b.dataset.id===w.id)b.classList.add('correct');});
-    if(!correct){btn.classList.add('wrong');App.grade(w.id,false);
+    if(!correct){SFX.bad();btn.classList.add('wrong');App.grade(w.id,false);
       fb.className='feedback show bad';fb.innerHTML=`<span>正确：<span class="big">${w.word}</span> ${mean(w)}`;}
-    else{App.grade(w.id,true);fb.className='feedback show ok';fb.innerHTML=`<span class="big">✓ 答对了</span><span>${w.word} · ${mean(w)}</span>`;speak(w.word,true);}
+    else{SFX.ok();App.grade(w.id,true);fb.className='feedback show ok';fb.innerHTML=`<span class="big">✓ 答对了</span><span>${w.word} · ${mean(w)}</span>`;speak(w.word,true);}
     this.session.n++;if(correct)this.session.correct++;
     $('qNext').hidden=false;};
   });
@@ -519,102 +654,221 @@ function mean(w){return (w.meaning||'').replace(/^[（(][^）)]*[）)]\s*/,'');}
 function emptyHTML(e,t,d,btn){return `<div class="card empty"><div class="big-emoji">${e}</div><h3>${t}</h3><p>${d}</p>${btn||''}</div>`;}
 
 /* ================= 手写 / 临摹 模块 ================= */
+const PUNCT_RE=/[.,!?;:'"()（）。，、！？；：~～·\-_…\s]/g;
+function matchSyllable(pred,target){
+ if(!target)return false;
+ const p=norm(pred).replace(PUNCT_RE,'');
+ if(!p)return false;
+ return p===target||p.includes(target); // 单音节严格匹配，避免误判自动跳格
+}
 function createDrill(tab,{copy}){
  const el=document.getElementById('view-'+tab);
  const $=id=>el.querySelector('#'+id);
- const D={queue:[],i:0,board:null,recognizing:false,autoTimer:null,showModel:copy,modelState:'',
-  mount(){
-   el.innerHTML=`
+ const D={
+  queue:[],i:0,board:null,recognizing:false,autoTimer:null,nextTimer:null,locked:false,
+  chars:[],pos:0,mistakes:0,showHint:false,showModel:!copy,
+
+  tplWrite(){return `
     <div class="card">
-      <div class="write-prompt">
+      <div class="write-top">
         <button class="icon-btn" id="dSpeak">🔊</button>
-        <div><div class="m-meaning" id="dMeaning">—</div>
-          <div class="counter" id="dInfo"></div></div>
-        <div class="sp"></div>
-        <div class="target ${copy?'':'hide'}" id="dTarget">—</div>
+        <div style="flex:1;min-width:0">
+          <div class="m-meaning" id="dMeaning">—</div>
+          <div class="sub" id="dInfo"></div>
+        </div>
+        <button class="btn mini-btn" id="dPeek">提示</button>
+      </div>
+      <div class="slot-row" id="dSlots"></div>
+      <div id="board"></div>
+      <div class="feedback" id="dFb"></div>
+      <div class="write-actions">
+        <button class="btn" id="dUndo">↩ 撤销</button>
+        <button class="btn" id="dClear">🧹 重写</button>
+        <button class="btn primary" id="dRec">🔍 识别</button>
+        <button class="btn ok" id="dNext">跳过</button>
+      </div>
+      <div style="margin-top:9px"><span class="badge" id="dBadge"><span class="dot"></span><span id="dModel">手写模型准备中…</span></span></div>
+    </div>
+    <div class="card prog-card" hidden><div class="study-head"><span class="counter" id="dCount"></span></div>
+      <div class="bar"><i id="dBar"></i></div></div>`;},
+
+  tplCopy(){return `
+    <div class="card">
+      <div class="write-top">
+        <button class="icon-btn" id="dSpeak">🔊</button>
+        <div style="flex:1;min-width:0">
+          <div class="m-meaning" id="dMeaning">—</div>
+          <div class="sub" id="dInfo"></div>
+        </div>
+        <button class="btn mini-btn" id="dPeek">隐藏范字</button>
       </div>
       <div id="board"></div>
       <div class="feedback" id="dFb"></div>
-      <div class="mini-actions">
+      <div class="write-actions">
         <button class="btn" id="dUndo">↩ 撤销</button>
         <button class="btn" id="dClear">🧹 清除</button>
-        <button class="btn" id="dPeek">${copy?'隐藏范字':'看范字'}</button>
-        ${copy?'':'<button class="btn primary" id="dRec">🔍 识别</button>'}
         <button class="btn ok" id="dNext">下一词 →</button>
       </div>
-      ${copy?'':`<div style="margin-top:9px"><span class="badge" id="dBadge"><span class="dot"></span><span id="dModel">手写模型准备中…</span></span></div>`}
     </div>
-    <div class="card"><div class="study-head"><span class="counter" id="dCount"></span></div>
-      <div class="bar"><i id="dBar"></i></div></div>`;
-   this.board=createBoard($('board'));
-   $('dSpeak').onclick=()=>this.cur()&&speak(this.cur().word,true);
-   $('dUndo').onclick=()=>this.board.undo();
-   $('dClear').onclick=()=>{this.board.clear();this.fb('','');};
-   $('dNext').onclick=()=>this.next();
-   $('dPeek').onclick=()=>{this.showModel=!this.showModel;this.board.setModel(this.showModel);
-      $('dPeek').textContent=this.showModel?'隐藏范字':'看范字';};
+    <div class="card prog-card" hidden><div class="study-head"><span class="counter" id="dCount"></span></div>
+      <div class="bar"><i id="dBar"></i></div></div>`;},
+
+  mount(){
+   el.innerHTML=copy?this.tplCopy():this.tplWrite();
+   this.board=createBoard($('board'),{single:!copy});
+   $('dSpeak').onclick=()=>{const w=this.cur();if(w)speak(w.word,true);};
+   $('dUndo').onclick=()=>{if(!this.recognizing)this.board.undo();};
+   $('dClear').onclick=()=>{if(this.recognizing)return;this.board.clear();this.fb('','');};
+   $('dNext').onclick=()=>this.next(true);
+   $('dPeek').onclick=()=>{
+     if(copy){this.showModel=!this.showModel;this.board.setModel(this.showModel);
+       $('dPeek').textContent=this.showModel?'隐藏范字':'看范字';}
+     else{this.showHint=!this.showHint;this.board.setModel(this.showHint);
+       $('dPeek').textContent=this.showHint?'隐藏提示':'提示';}
+   };
    if(!copy){
-    $('dRec').onclick=()=>this.recognize();
+    $('dRec').onclick=()=>this.recognize(true);
+    this.board.events.onStroke=()=>clearTimeout(this.autoTimer);
     this.board.events.onEnd=()=>{clearTimeout(this.autoTimer);
-      if(Recognizer.ready&&this.board.hasInk())this.autoTimer=setTimeout(()=>this.recognize(),900);};
-    Recognizer.init((st,msg)=>this.modelBadge(st,msg));
+      if(Recognizer.ready&&this.board.hasInk()&&!this.locked&&!this.recognizing)
+        this.autoTimer=setTimeout(()=>this.recognize(false),850);};
+    Recognizer.init(st=>this.modelBadge(st));
    }
   },
-  modelBadge(st,msg){const b=$('dBadge'),t=$('dModel');if(!b)return;
-   if(st==='ok'){b.className='badge ok';t.textContent='识别就绪';}
-   else if(st==='err'){b.className='badge err';t.textContent='模型未就绪（可先默写/临摹）';}
+
+  modelBadge(st){const b=$('dBadge'),t=$('dModel');if(!b||!t)return;
+   if(st==='ok'){b.className='badge ok';t.textContent='识别就绪 · 写完一个音节自动识别';}
+   else if(st==='err'){b.className='badge err';t.textContent='模型未就绪（可点提示临摹，或稍后再试）';}
    else{b.className='badge';t.textContent='模型加载中（约25MB）…';}},
-  rebuild(){this.queue=App.group();this.i=0;this.showModel=copy;
+
+  rebuild(){this.queue=App.group();this.i=0;
    if(this.queue.length&&!el.querySelector('#dMeaning'))this.mount();
    this.show();},
+
   cur(){return this.queue[this.i];},
+
   onShow(){if(!this.queue.length)this.rebuild();
-    setTimeout(()=>window.dispatchEvent(new Event('resize')),50);},
+   setTimeout(()=>{try{this.board&&this.board.resize();}catch(e){}},80);},
+
   show(){
-   if(!this.queue.length){el.innerHTML=emptyHTML('🎉','当前范围没有单词','请在右上角切换课/单元或范围。',
-     `<button class="btn primary" id="dOpen">调整范围</button>`);$('dOpen').onclick=openSheet;return;}
+   clearTimeout(this.autoTimer);clearTimeout(this.nextTimer);
+   this.locked=false;this.recognizing=false;
+   if(!this.queue.length){
+     el.innerHTML=emptyHTML('🎉','当前范围没有单词','请在右上角切换课/单元或练习范围。',
+       `<button class="btn primary" id="dOpen">调整范围</button>`);
+     const o=$('dOpen');if(o)o.onclick=openSheet;return;
+   }
    const w=this.cur();
+   try{this.board.enable(true);}catch(e){}
    $('dMeaning').textContent=mean(w);
-   $('dTarget').textContent=w.word;
-   $('dTarget').classList.toggle('hide',!copy);
-   $('dInfo').textContent=`${App.settings.book==='yonsei1'?'延世1':'延世2'} · 第${w.chapter}课`+(w.unit?` · U${w.unit}`:'');
+   $('dInfo').textContent=`${App.settings.book==='yonsei1'?'延世1':'延世2'} · 第${w.chapter}课`+(w.unit?` · U${w.unit}`:'')+` · ${this.i+1}/${this.queue.length}`;
    $('dCount').textContent=`${this.i+1} / ${this.queue.length}`;
    $('dBar').style.width=Math.round(this.i/this.queue.length*100)+'%';
    this.fb('','');
-   this.showModel=copy;
-   this.board.setWord(w.word,copy);
-   const pk=$('dPeek');if(pk)pk.textContent=copy?'隐藏范字':'看范字';
-   if(App.settings.autoSpeak)setTimeout(()=>speak(w.word),250);
+   if(copy){
+     this.showModel=true;
+     this.board.setWord(w.word,true);
+     $('dPeek').textContent='隐藏范字';
+   }else{
+     this.chars=[...norm(w.word)];this.pos=0;this.mistakes=0;this.showHint=false;
+     this.renderSlots();
+     this.board.setChar(this.chars[0]||'',false);
+     $('dPeek').textContent='提示';
+   }
+   if(App.settings.autoSpeak)setTimeout(()=>speak(w.word),260);
+   setTimeout(()=>{try{this.board.resize();}catch(e){}},60);
   },
-  fb(kind,html){const f=$('dFb');if(!kind){f.className='feedback';f.innerHTML='';return;}
+
+  renderSlots(errIdx){
+   const row=$('dSlots');if(!row)return;
+   row.innerHTML=this.chars.map((c,i)=>{
+     let cls='slot';
+     if(i<this.pos)cls+=' done';
+     else if(i===this.pos)cls+=' current';
+     if(i===errIdx)cls+=' error';
+     return `<span class="${cls}">${i<this.pos?c:''}</span>`;
+   }).join('');
+  },
+
+  fb(kind,html){const f=$('dFb');if(!f)return;
+   if(!kind){f.className='feedback';f.innerHTML='';return;}
    f.className='feedback show '+kind;f.innerHTML=html;},
-  async recognize(){
-   if(this.recognizing)return;const w=this.cur();if(!w)return;
-   if(!Recognizer.ready){const ok=await Recognizer.init((st,m)=>this.modelBadge(st,m));if(!ok){this.fb('warn','识别模型还没加载好','可先在纸上/格中练习，或稍后再试。');return;}}
-   if(!this.board.hasInk()){this.fb('warn','请先书写','在格子里写下韩语后再识别。');return;}
-   this.recognizing=true;const btn=$('dRec');if(btn){btn.disabled=true;btn.textContent='识别中…';}
-   try{const pred=await Recognizer.recognize(this.board.pad);this.judge(pred,w);}
-   catch(e){this.fb('bad','识别出错',String(e.message||e).slice(0,120));}
-   finally{this.recognizing=false;if(btn){btn.disabled=false;btn.textContent='🔍 识别';}}
+
+  async recognize(manual){
+   if(this.recognizing||this.locked)return;
+   const w=this.cur();if(!w||copy)return;
+   if(!Recognizer.ready){
+     const ok=await Recognizer.init(st=>this.modelBadge(st));
+     if(!ok){this.fb('warn','模型还在加载','可先点“提示”临摹，或稍候再点识别。');return;}
+   }
+   if(!this.board.hasInk()){if(manual)this.fb('warn','请先书写','在大字格中写下当前音节。');return;}
+   this.recognizing=true;this.board.enable(false);
+   const btn=$('dRec');if(btn){btn.disabled=true;btn.textContent='识别中…';}
+   try{
+     const pred=await Recognizer.recognize(this.board.pad);
+     const target=this.chars[this.pos];
+     if(matchSyllable(pred,target))this.onCharOk();
+     else this.onCharFail(pred);
+   }catch(e){
+     this.locked=false;
+     this.fb('bad','识别出错',String(e.message||e).slice(0,120));
+   }finally{
+     this.recognizing=false;
+     if(btn){btn.disabled=false;btn.textContent='🔍 识别';}
+     if(!this.locked)this.board.enable(true);
+   }
   },
-  judge(pred,w){
-   const a=norm(pred),b=norm(w.word),dist=lev(a,b),sim=b.length?1-dist/Math.max(a.length,b.length):0;
-   if(a===b){App.grade(w.id,true);
-     this.fb('ok',`<span class="big">✓ ${pred}</span><span>写对了！点“下一词”继续。</span>`);speak(w.word,true);}
-   else if(sim>=.7){App.grade(w.id,false);
-     this.fb('warn',`<span>识别为 <span class="big">${pred||'（空）'}</span>，目标 <span class="big">${w.word}</span>（${Math.round(sim*100)}%）。订正后可再识别。</span>`);}
-   else{App.grade(w.id,false);
-     this.fb('bad',`<span>识别为 <span class="big">${pred||'（空）'}</span>，目标 <span class="big">${w.word}</span>。可清除重写或看范字。</span>`);}
+
+  onCharOk(){
+   SFX.ok();
+   this.pos++;
+   this.renderSlots();
+   this.fb('','');
+   if(this.pos>=this.chars.length){this.complete();return;}
+   this.showHint=false;
+   this.board.setChar(this.chars[this.pos],false);
+   const pk=$('dPeek');if(pk)pk.textContent='提示';
   },
-  next(){const w=this.cur();if(copy&&w)App.touch(w.id);
+
+  onCharFail(pred){
+   SFX.bad();this.mistakes++;
+   this.renderSlots(this.pos);
+   this.fb('bad',`<span>识别为 <span class="big">${pred?String(pred).slice(0,12):'（空）'}</span>，请再写一次；不会可点“提示”。</span>`);
+   this.locked=true;
+   clearTimeout(this.nextTimer);
+   this.nextTimer=setTimeout(()=>{this.board.clear();this.locked=false;this.renderSlots();this.board.enable(true);},850);
+  },
+
+  complete(){
+   const w=this.cur();
+   SFX.win();
+   App.grade(w.id,true);
+   this.locked=true;
+   this.fb('ok',`🎉 写对了 <span class="big">${w.word}</span> · ${mean(w)}`);
+   speak(w.word,true);
+   clearTimeout(this.nextTimer);
+   this.nextTimer=setTimeout(()=>this.next(false),1100);
+  },
+
+  next(){
+   clearTimeout(this.autoTimer);clearTimeout(this.nextTimer);
+   this.locked=false;
+   const w=this.cur();
+   if(copy&&w)App.touch(w.id);
    if(this.i<this.queue.length-1){this.i++;this.show();}
-   else{this.fb('ok','🎉 本组写完啦','可切换范围或“换一组”再来。');toast('本组完成 🎉');}
+   else{
+     this.fb('ok','🎉 本组完成','可点右上角调整范围，或“换一组”再来。');
+     toast('本组完成 🎉');
+     if(!copy)SFX.win();
+   }
   }
  };
- D.mount();return D;
+ D.mount();
+ return D;
 }
 const Write=createDrill('write',{copy:false});
 const Copy=createDrill('copy',{copy:true});
+window.__Y={App,Write,Copy,Recognizer,TTS,SFX,matchSyllable};
 
 /* ================= Tab 切换 ================= */
 const Modules={learn:Learn,write:Write,copy:Copy};
@@ -626,6 +880,7 @@ document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>{
  window.scrollTo(0,0);
 });
 Learn.mount();
+window.addEventListener('pointerdown',()=>{SFX.unlock();TTS.unlock();},{once:true});
 
 /* ================= 设置弹层 ================= */
 const mask=$('scopeMask');
